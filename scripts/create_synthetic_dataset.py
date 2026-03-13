@@ -24,13 +24,14 @@ def get_dataset_slice(dataset: Dataset, start_idx: int, end_idx: int) -> Dataset
 
 def process_chunk(chunk_id: int, num_chunks: int) -> None:
     cf_ds = load_counterfact()
-    target_data = cf_ds['train']['requested_rewrite']
+    target_data = cf_ds['train']
     
     start_idx, end_idx = calculate_chunk_bounds(len(target_data), chunk_id, num_chunks)
     chunked_data = get_dataset_slice(target_data, start_idx, end_idx)
     
     pipe = make_llama_pipe('meta-llama/Llama-3.1-70B-Instruct')
-    ci_ds = process_dataset_to_implications(chunked_data, pipe, 4)
+    pipe.tokenizer.pad_token_id = pipe.tokenizer.eos_token_id
+    ci_ds = process_dataset_to_implications(chunked_data['requested_rewrite'], pipe, 4)
 
     save_path = Path.home() / 'nobackup/autodelete/mirror_data/datasets/counter_implication' / f'chunk_{chunk_id}'
     save_path.mkdir(parents=True, exist_ok=True)

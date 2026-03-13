@@ -165,7 +165,8 @@ def generate_true_and_false_implications(cfrrs: List[CounterFactRequestedRewrite
 class CounterImplicationRow(CounterfactualImplication):
     original_counterfactual_object: str
     original_true_object: str
-    original_sr: str
+    original_relation: str
+    original_subject: str
 
 def process_dataset_to_implications(
     dataset: Dataset,
@@ -201,7 +202,8 @@ def process_dataset_to_implications(
                     **implication,
                     "original_counterfactual_object": cfrr["target_new"]["str"],
                     "original_true_object": cfrr["target_true"]["str"],
-                    "original_sr": cfrr['prompt'].format(cfrr['subject'])
+                    "original_relation": cfrr['prompt'],
+                    "original_subject": cfrr['subject']
                 })
  
     return Dataset.from_list(all_implications) # type: ignore

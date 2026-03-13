@@ -4,3 +4,4 @@ CLAUDE.md
 .ENV
 **/*.egg-info
 slurm_logs/
+data/
