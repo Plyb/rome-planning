@@ -10,6 +10,7 @@ dependencies = [
     "torch",
     "ipykernel",
     "jupyter",
+    "accelerate",
 ]
 
 [tool.setuptools.packages.find]

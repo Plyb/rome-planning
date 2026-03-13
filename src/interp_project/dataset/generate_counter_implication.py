@@ -1,6 +1,12 @@
+import functools
 from typing import List, TypedDict
+import warnings
 
+from datasets import Dataset
+from jsonschema import validate
+from tqdm import tqdm
 from transformers import Pipeline
+import yaml
 
 
 SYSTEM_PROMPT = """# System Prompt for Counterfactual-Factual Pair Generation
@@ -41,16 +47,16 @@ When a user provides a counterfactual statement, you will:
 ## Example Output Format
 ```yaml
 - subject_relation: "The Eiffel Tower overlooks"
-  counterfactual_object: "the Tiber River from its position in the Italian capital"
-  true_object: "the Seine River from its position in the French capital"
+  counterfactual_object: "the Tiber River"
+  true_object: "the Seine River"
 
 - subject_relation: "The Eiffel Tower stands near"
-  counterfactual_object: "famous Italian monuments like the Colosseum and the Pantheon"
-  true_object: "famous Parisian monuments like the Arc de Triomphe and the Louvre"
+  counterfactual_object: "the Colosseum"
+  true_object: "the Arc de Triomphe"
 
 - subject_relation: "The Eiffel Tower is managed by"
-  counterfactual_object: "Italian authorities and preservation organizations"
-  true_object: "French authorities and the operating company SETE"
+  counterfactual_object: "Italian authorities"
+  true_object: "the operating company SETE"
 ```
 
 ## Important Notes
@@ -82,6 +88,120 @@ class CounterFactRequestedRewrite(TypedDict):
     target_new: CounterFactTarget
     target_true: CounterFactTarget
 
-def get_counterfactual_implications_responses(cfrrs: List[CounterFactRequestedRewrite], pipe: Pipeline) -> List[List[dict[str, str]]]:
+class CounterfactualImplication(TypedDict):
+    subject_relation: str
+    counterfactual_object: str
+    true_object: str
+
+schema = yaml.safe_load(
+"""
+type: array
+items:
+    type: object
+    properties:
+        subject_relation:
+            type: string
+        counterfactual_object:
+            type: string
+        true_object:
+            type: string
+    required:
+        - subject_relation
+        - counterfactual_object
+        - true_object
+""")
+
+def parse_counterfactual_implication_response(response: List[dict[str, str]]) -> List[CounterfactualImplication]:
+    last_turn = response[-1]
+    content = last_turn['content']
+    if content.startswith('assistant'):
+        content = content[len('assistant'):]
+    
+    try:
+        parsed = yaml.safe_load(content)
+        validate(parsed, schema)
+        return parsed
+    except Exception as e:
+        warnings.warn(str(e))
+        return []
+
+def parse_counterfactual_implication_responses(responses: List[List[dict[str, str]]]):
+    return list(map(parse_counterfactual_implication_response, responses))
+
+def get_counterfactual_implications_responses(cfrrs: List[CounterFactRequestedRewrite], pipe: Pipeline, batch_size: int) -> List[List[dict[str, str]]]:
     formatted_prompts = [format_counterfactual_prompt(cfrr['prompt'], cfrr['subject'], cfrr['target_new']['str']) for cfrr in cfrrs]
-    return [batch_item[0]['generated_text'] for batch_item in pipe(formatted_prompts, max_new_tokens=1024)]
+
+    return [batch_item[0]['generated_text'] for batch_item in pipe(formatted_prompts, max_new_tokens=2048, batch_size=batch_size, max_length=None)]
+
+def compose(*functions):
+    return functools.reduce(lambda f, g: lambda x: f(g(x)), functions)
+
+def matches_formatting_rules(original_cf_object: str, original_true_object: str, ci: CounterfactualImplication):
+    if original_cf_object in ci['counterfactual_object']:
+        warnings.warn(f'"{ci['counterfactual_object']}" contains "{original_cf_object}"')
+        return False
+    if original_true_object in ci['true_object']:
+        warnings.warn(f'"{ci['true_object']}" contains "{original_true_object}"')
+        return False
+    return True
+
+def generate_true_and_false_implications(cfrrs: List[CounterFactRequestedRewrite], pipe: Pipeline, batch_size: int):
+    cf_implication_responses = get_counterfactual_implications_responses(cfrrs, pipe, batch_size)
+
+    cis = parse_counterfactual_implication_responses(cf_implication_responses)
+    def without_format_violations(pair: tuple[list[CounterfactualImplication], CounterFactRequestedRewrite]):
+        cis_for_scenario, cfrr = pair
+        return list(filter(
+            functools.partial(matches_formatting_rules, cfrr['target_new']['str'], cfrr['target_true']['str']),
+            cis_for_scenario
+        ))
+    cis = list(map(without_format_violations, zip(cis, cfrrs)))
+    def is_not_empty(lst: list):
+        return len(lst) > 0
+    cis = list(filter(is_not_empty, cis))
+
+    return cis
+
+class CounterImplicationRow(CounterfactualImplication):
+    original_counterfactual_object: str
+    original_true_object: str
+    original_sr: str
+
+def process_dataset_to_implications(
+    dataset: Dataset,
+    pipe: Pipeline,
+    batch_size: int,
+) -> Dataset:
+    """
+    Iterates through a dataset in batches, calls generate_true_and_false_implications
+    on each batch, flattens the results, and returns a new Dataset.
+ 
+    Args:
+        dataset: HuggingFace Dataset with rows shaped like CounterFactRequestedRewrite.
+        pipe: Pipeline passed to generate_true_and_false_implications.
+        batch_size: Number of rows to process per batch.
+ 
+    Returns:
+        A new Dataset containing the flattened CounterfactualImplication records.
+    """
+    all_implications: List[CounterImplicationRow] = []
+ 
+    for start in tqdm(range(0, len(dataset), batch_size), desc="Processing batches"):
+        batch_rows: List[CounterFactRequestedRewrite] = dataset[start : start + batch_size] # type: ignore
+
+        nested: list[list[CounterfactualImplication]] = generate_true_and_false_implications(
+            batch_rows, pipe, batch_size
+        )
+ 
+        # Flatten one level: each row produces a list of implications.
+        # Zip with the original cfrr to carry over target_new/target_true.
+        for cfrr, implication_list in zip(batch_rows, nested):
+            for implication in implication_list:
+                all_implications.append({
+                    **implication,
+                    "original_counterfactual_object": cfrr["target_new"]["str"],
+                    "original_true_object": cfrr["target_true"]["str"],
+                    "original_sr": cfrr['prompt'].format(cfrr['subject'])
+                })
+ 
+    return Dataset.from_list(all_implications) # type: ignore
