@@ -28,7 +28,7 @@ def compute_v(
     print("Computing right vector (v)")
 
     # Tokenize target into list of int token IDs
-    target_ids = tok(request["target_new"]["str"], return_tensors="pt").to("cuda")[
+    target_ids = tok(request["target_new"]["str"], return_tensors="pt", add_special_tokens=False).to("cuda")[
         "input_ids"
     ][0]
 
@@ -258,7 +258,7 @@ def find_fact_lookup_idx(
         )[0][0]
     else:
         raise ValueError(f"fact_token={fact_token_strategy} not recognized")
-
+    
     sentence = prompt.format(subject)
     if verbose:
         print(

@@ -138,10 +138,16 @@ def compose(*functions):
 
 def matches_formatting_rules(original_cf_object: str, original_true_object: str, ci: CounterfactualImplication):
     if original_cf_object in ci['counterfactual_object']:
-        warnings.warn(f'"{ci['counterfactual_object']}" contains "{original_cf_object}"')
+        warnings.warn(f'"{ci["counterfactual_object"]}" contains "{original_cf_object}"')
         return False
     if original_true_object in ci['true_object']:
-        warnings.warn(f'"{ci['true_object']}" contains "{original_true_object}"')
+        warnings.warn(f'"{ci["true_object"]}" contains "{original_true_object}"')
+        return False
+    if original_cf_object in ci['subject_relation']:
+        warnings.warn(f'"{ci["subject_relation"]}" contains "{original_cf_object}"')
+        return False
+    if original_true_object in ci['subject_relation']:
+        warnings.warn(f'"{ci["subject_relation"]}" contains "{original_true_object}"')
         return False
     return True
 
@@ -156,9 +162,9 @@ def generate_true_and_false_implications(cfrrs: List[CounterFactRequestedRewrite
             cis_for_scenario
         ))
     cis = list(map(without_format_violations, zip(cis, cfrrs)))
-    def is_not_empty(lst: list):
-        return len(lst) > 0
-    cis = list(filter(is_not_empty, cis))
+    # def is_not_empty(lst: list):
+    #     return len(lst) > 0
+    # cis = list(filter(is_not_empty, cis))
 
     return cis
 
@@ -193,6 +199,9 @@ def process_dataset_to_implications(
         nested: list[list[CounterfactualImplication]] = generate_true_and_false_implications(
             batch_rows, pipe, batch_size
         )
+
+        if len(batch_rows) != len(nested):
+            raise Exception(f'{len(batch_rows)} doesn\'t match {len(nested)}')
  
         # Flatten one level: each row produces a list of implications.
         # Zip with the original cfrr to carry over target_new/target_true.

@@ -3,10 +3,10 @@ name: ignore-name # intended to be installed as a local environment without a na
 channels:
   - conda-forge
 dependencies:
-  - python=3.12.11
+  - python=3.10
   - pip
-  - pip:
-    - --extra-index-url https://download.pytorch.org/whl/cu126 # needed for BYU supercomputer compatibility
-    - git+https://github.com/DRAGNLabs/MIRROR-Pipeline.git
-    - git+https://github.com/Plyb/byutils.git
-    - -e .
+  # - pip:
+  #   - --extra-index-url https://download.pytorch.org/whl/cu126 # needed for BYU supercomputer compatibility
+  #   - git+https://github.com/Plyb/byutils.git
+  #   - -e .
+  #   - -r /home/kobyjl/libraries/EasyEdit/requirements.txt

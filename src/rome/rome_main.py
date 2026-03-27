@@ -147,6 +147,33 @@ def upd_matrix_match_shape(matrix: torch.Tensor, shape: torch.Size) -> torch.Ten
             "Check for bugs in the code?"
         )
     
+def reset_context_templates():
+    global CONTEXT_TEMPLATES_CACHE
+    CONTEXT_TEMPLATES_CACHE = None
+ 
+def get_context_templates_pipe(pipe, length_params):
+    global CONTEXT_TEMPLATES_CACHE
+
+    if CONTEXT_TEMPLATES_CACHE is None:
+        CONTEXT_TEMPLATES_CACHE = ["{}"] + [
+            x + ". {}"
+            for x in sum(
+                (
+                    [continuation['generated_text'] for continuations in pipe(
+                        ["The", "Therefore", "Because", "I", "You"],
+                        num_return_sequences=n_gen,
+                        max_new_tokens=length,
+                    ) for continuation in continuations]
+                    for length, n_gen in length_params
+                ),
+                [],
+            )
+        ]
+
+        print(f"Cached context templates {CONTEXT_TEMPLATES_CACHE}")
+
+    return CONTEXT_TEMPLATES_CACHE   
+
 def get_context_templates(model, tok, length_params):
     global CONTEXT_TEMPLATES_CACHE
 
@@ -158,7 +185,7 @@ def get_context_templates(model, tok, length_params):
                     generate_fast(
                         model,
                         tok,
-                        ["<|endoftext|>"],
+                        ["The", "Therefore", "Because", "I", "You"],
                         n_gen_per_prompt=n_gen,
                         max_out_len=length,
                     )
