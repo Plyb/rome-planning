@@ -12,6 +12,9 @@ dependencies = [
     "jupyter",
     "accelerate",
     "matplotlib",
+    "scipy",
+    "nltk",
+    "scikit-learn",
 ]
 
 [tool.setuptools.packages.find]
