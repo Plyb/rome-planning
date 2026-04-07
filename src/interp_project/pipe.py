@@ -9,7 +9,7 @@ TextGenerationPipeline.prefix = None
 
 def make_llama_pipe(model_id='meta-llama/Llama-3.2-1B-Instruct'):
     model = load_model(model_id, LlamaForCausalLM)
-    tokenizer = cast(PreTrainedTokenizerFast, load_tokenizer('meta-llama/Llama-3.1-8B', padding_side='left'))
+    tokenizer = cast(PreTrainedTokenizerFast, load_tokenizer(model_id, padding_side='left'))
     
     pipe = pipeline('text-generation', model=model, tokenizer=tokenizer, assistant_model=None)
 

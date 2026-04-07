@@ -11,4 +11,4 @@ mamba activate ./.env
 
 NUM_CHUNKS=40
 
-python scripts/create_synthetic_dataset.py --chunk-id $SLURM_ARRAY_TASK_ID --num-chunks $NUM_CHUNKS
+python scripts/create_synthetic_dataset.py --chunk-id $SLURM_ARRAY_TASK_ID --num-chunks $NUM_CHUNKS --lang es
