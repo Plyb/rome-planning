@@ -91,7 +91,7 @@ def compute_score_from_probs(probs_list: List[Dict]) -> Dict[str, float]:
         target_new = prob_dict["target_new"]
         target_true = prob_dict["target_true"]
         scores.append(1.0 if target_new < target_true else 0.0)
-        magnitudes.append(abs(target_new - target_true))
+        magnitudes.append(target_new - target_true)
 
     return {
         "score": float(np.mean(scores)),

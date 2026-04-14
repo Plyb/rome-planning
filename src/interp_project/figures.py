@@ -90,7 +90,6 @@ def get_count_matrices(runs_counts: List[List[RowObjectCounts]], totals: List[in
         ])
 
         cmap = 'Blues' if langs[i] == 'en' else 'Oranges'
-        hatch = '.' if presences[i] == 'absent' else ''
 
         im = ax.imshow(avg_data, cmap=cmap, vmin=0, vmax=vmax)
         
@@ -99,13 +98,6 @@ def get_count_matrices(runs_counts: List[List[RowObjectCounts]], totals: List[in
             im_en = im
         else:
             im_es = im
-
-        # Add hatching for absent (transparent)
-        if hatch:
-            for ii in range(2):
-                for jj in range(2):
-                    rect = plt.Rectangle((jj - 0.5, ii - 0.5), 1, 1, fill=False, hatch=hatch, edgecolor='black', linewidth=0, alpha=0.2)
-                    ax.add_patch(rect)
 
         ax.set_xticks([0, 1])
         ax.set_yticks([0, 1])

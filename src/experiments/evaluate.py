@@ -23,6 +23,7 @@ from util.globals import *
 
 ALG_DICT = {
     "ROME": (ROMEHyperParams, apply_rome_to_model),
+    "baseline": (None, None),
 }
 
 DS_DICT = {
@@ -66,15 +67,19 @@ def main(
     print(f"Results will be stored at {run_dir}")
 
     # Get run hyperparameters
-    params_path = (
-        run_dir / "params.json"
-        if continue_from_run is not None
-        else HPARAMS_DIR / alg_name / hparams_fname
-    )
-    hparams = params_class.from_json(params_path)
-    if not (run_dir / "params.json").exists():
-        shutil.copyfile(params_path, run_dir / "params.json")
-    print(f"Executing {alg_name} with parameters {hparams}")
+    if alg_name == "baseline":
+        hparams = None
+        print(f"Executing {alg_name} evaluation")
+    else:
+        params_path = (
+            run_dir / "params.json"
+            if continue_from_run is not None
+            else HPARAMS_DIR / alg_name / hparams_fname
+        )
+        hparams = params_class.from_json(params_path)
+        if not (run_dir / "params.json").exists():
+            shutil.copyfile(params_path, run_dir / "params.json")
+        print(f"Executing {alg_name} with parameters {hparams}")
 
     # Instantiate vanilla model
     print("Instantiating model")
@@ -104,14 +109,18 @@ def main(
         if not case_result_path.exists():
             # Compute weight changes + record weights that changed
             start = time()
-            edited_model, weights_copy = apply_algo(
-                model,
-                tok,
-                [record["requested_rewrite"]],
-                hparams,
-                copy=False,
-                return_orig_weights=True,
-            )
+            if alg_name == "baseline":
+                edited_model = model
+                weights_copy = {}
+            else:
+                edited_model, weights_copy = apply_algo(
+                    model,
+                    tok,
+                    [record["requested_rewrite"]],
+                    hparams,
+                    copy=False,
+                    return_orig_weights=True,
+                )
             exec_time = time() - start
             print("Execution took", exec_time)
 
@@ -143,7 +152,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--alg_name",
-        choices=["ROME"],
+        choices=["ROME", "baseline"],
         default="ROME",
         help="Editing algorithm to use. Results are saved in results/<alg_name>/<run_id>, "
         "where a new run_id is generated on each run. "
@@ -162,7 +171,7 @@ if __name__ == "__main__":
         type=str,
         default="llama.json",
         help="Name of hyperparameters file, located in the hparams/<alg_name> folder.",
-        required=True,
+        required=False,
     )
     parser.add_argument(
         "--ds_name",
